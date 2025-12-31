@@ -1,0 +1,42 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <title>BeyondChats Articles</title>
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+  <style>
+    body { font-family: Arial; background:#f5f7fa; padding:40px; }
+    .card { background:#fff; padding:20px; border-radius:8px; margin-bottom:20px; }
+    h2 { margin-top:0; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script>
+    const App = () => {
+      const [articles, setArticles] = React.useState([]);
+
+      React.useEffect(() => {
+        axios.get('http://localhost:4000/articles')
+          .then(res => setArticles(res.data));
+      }, []);
+
+      return React.createElement('div', null,
+        articles.map(a =>
+          React.createElement('div', { className:'card', key:a.id },
+            React.createElement('h2', null, a.title),
+            React.createElement('p', null, a.content),
+            React.createElement('small', null, 'Version: ' + a.version)
+          )
+        )
+      );
+    };
+
+    ReactDOM.createRoot(document.getElementById('root'))
+      .render(React.createElement(App));
+  </script>
+</body>
+</html>
