@@ -1,0 +1,13 @@
+[build]
+  base = "beyondchats_professional_project"
+  publish = "frontend"
+  functions = "netlify/functions"
+  command = "npm ci"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api/:splat"
+  status = 200

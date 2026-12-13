@@ -1,42 +1,143 @@
-
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>BeyondChats Articles</title>
-  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
-  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
-  <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>BeyondChats · Content Automation</title>
+  <meta name="description" content="Prototype content-automation pipeline: store articles, generate SEO-optimised versions and compare them side by side." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💬</text></svg>" />
+  <script crossorigin src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
   <style>
-    body { font-family: Arial; background:#f5f7fa; padding:40px; }
-    .card { background:#fff; padding:20px; border-radius:8px; margin-bottom:20px; }
-    h2 { margin-top:0; }
+    :root { --ink:#17202f; --muted:#5d6b82; --line:#e3e8f0; --bg:#f5f7fa; --brand:#3b5bdb; --ok:#2b8a3e; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+    header { background:#fff; border-bottom:1px solid var(--line); }
+    .wrap { max-width:1100px; margin:0 auto; padding:24px; }
+    h1 { margin:0; font-size:22px; } h1 span { color:var(--brand); }
+    .sub { color:var(--muted); margin:6px 0 0; }
+    .steps { display:flex; gap:8px; margin-top:14px; flex-wrap:wrap; }
+    .step { font-size:12px; padding:4px 10px; border-radius:99px; background:#eef2ff; color:var(--brand); }
+    .grid { display:grid; grid-template-columns: 340px 1fr; gap:24px; align-items:start; }
+    @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+    .panel { background:#fff; border:1px solid var(--line); border-radius:10px; padding:18px; }
+    .panel h2 { font-size:15px; margin:0 0 12px; }
+    label { font-size:13px; color:var(--muted); display:block; margin:10px 0 4px; }
+    input, textarea { width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:6px; font:inherit; }
+    textarea { min-height:120px; resize:vertical; }
+    button { font:inherit; border:0; border-radius:6px; padding:9px 14px; cursor:pointer; }
+    .primary { background:var(--brand); color:#fff; } .ghost { background:#eef1f6; color:var(--ink); }
+    button:disabled { opacity:.6; cursor:default; }
+    .row { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
+    .pair { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px; }
+    @media (max-width: 640px) { .pair { grid-template-columns:1fr; } }
+    .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px; overflow-wrap:anywhere; }
+    .card h3 { margin:6px 0 8px; font-size:16px; }
+    .tag { font-size:11px; text-transform:uppercase; letter-spacing:.04em; font-weight:600; }
+    .tag.original { color:var(--muted); } .tag.updated { color:var(--ok); }
+    .body { font-size:14px; line-height:1.55; color:#2b3546; white-space:pre-wrap; }
+    .body h4 { margin:12px 0 4px; font-size:14px; }
+    .empty { border:1px dashed var(--line); border-radius:10px; padding:16px; color:var(--muted); font-size:14px; display:flex; align-items:center; }
+    .msg { font-size:13px; margin-top:10px; } .msg.err { color:#c92a2a; }
+    .stats { display:flex; gap:16px; font-size:13px; color:var(--muted); margin-bottom:12px; }
+    footer { color:var(--muted); font-size:13px; text-align:center; padding:24px; }
+    a { color:var(--brand); }
   </style>
 </head>
 <body>
-  <div id="root"></div>
+  <header><div class="wrap">
+    <h1>BeyondChats <span>Content Automation</span></h1>
+    <p class="sub">Store articles, generate SEO-optimised versions, and compare each original with its rewrite.</p>
+    <div class="steps"><span class="step">1 · Articles API</span><span class="step">2 · SEO automation</span><span class="step">3 · Review UI</span></div>
+  </div></header>
+  <main class="wrap"><div id="root"></div></main>
+  <footer>Prototype by <a href="https://github.com/SumitDendage">Sumit Dendage</a> · <a href="https://github.com/SumitDendage/beyondchats_professional_project-new">Source on GitHub</a></footer>
   <script>
-    const App = () => {
+    // API base: same-origin /api on the hosted demo; add ?api=http://localhost:4000 to use the local Express server.
+    const API = (new URLSearchParams(location.search).get('api') || '/api').replace(/\/$/, '');
+    const h = React.createElement;
+
+    async function request(path, options) {
+      const res = await fetch(API + path, { headers: { 'Content-Type': 'application/json' }, ...options });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Request failed (' + res.status + ')');
+      return data;
+    }
+
+    function Body({ text }) {
+      // minimal markdown: "## " headings, "**bold**", "- " list items
+      return h('div', { className: 'body' }, String(text).split('\n').map((line, i) => {
+        if (line.startsWith('## ')) return h('h4', { key: i }, line.slice(3));
+        const link = line.match(/^- \[(.+?)\]\((https?:\/\/[^)]+)\)$/);
+        if (link) return h('div', { key: i }, '• ', h('a', { href: link[2], target: '_blank', rel: 'noopener' }, link[1]));
+        const parts = line.split(/\*\*(.+?)\*\*/g).map((p, j) => (j % 2 ? h('strong', { key: j }, p) : p));
+        return h('div', { key: i }, parts.length ? parts : ' ');
+      }));
+    }
+
+    function Card({ a }) {
+      return h('article', { className: 'card' },
+        h('span', { className: 'tag ' + a.version }, a.version === 'updated' ? 'SEO optimised' : 'Original'),
+        h('h3', null, a.title),
+        h(Body, { text: a.content }));
+    }
+
+    function App() {
       const [articles, setArticles] = React.useState([]);
+      const [title, setTitle] = React.useState('');
+      const [content, setContent] = React.useState('');
+      const [busy, setBusy] = React.useState(false);
+      const [msg, setMsg] = React.useState(null);
 
-      React.useEffect(() => {
-        axios.get('http://localhost:4000/articles')
-          .then(res => setArticles(res.data));
-      }, []);
+      const load = () => request('/articles').then(setArticles).catch((e) => setMsg({ err: true, text: e.message }));
+      React.useEffect(() => { load(); }, []);
 
-      return React.createElement('div', null,
-        articles.map(a =>
-          React.createElement('div', { className:'card', key:a.id },
-            React.createElement('h2', null, a.title),
-            React.createElement('p', null, a.content),
-            React.createElement('small', null, 'Version: ' + a.version)
-          )
-        )
-      );
-    };
+      const act = (fn, ok) => async (e) => {
+        e && e.preventDefault();
+        setBusy(true); setMsg(null);
+        try { const r = await fn(); await load(); setMsg({ text: ok(r) }); }
+        catch (err) { setMsg({ err: true, text: err.message }); }
+        finally { setBusy(false); }
+      };
 
-    ReactDOM.createRoot(document.getElementById('root'))
-      .render(React.createElement(App));
+      const add = act(async () => {
+        const r = await request('/articles', { method: 'POST', body: JSON.stringify({ title, content }) });
+        setTitle(''); setContent(''); return r;
+      }, () => 'Article added. Run the automation to optimise it.');
+      const automate = act(() => request('/automate', { method: 'POST' }), (r) => r.created + ' article(s) optimised.');
+      const reset = act(() => request('/reset', { method: 'POST' }), () => 'Demo reset to the sample articles.');
+
+      const originals = articles.filter((a) => a.version !== 'updated');
+      const updatedFor = (id) => articles.find((a) => a.version === 'updated' && a.sourceId === id);
+
+      return h('div', { className: 'grid' },
+        h('aside', null,
+          h('form', { className: 'panel', onSubmit: add },
+            h('h2', null, 'Add an article'),
+            h('label', { htmlFor: 't' }, 'Title'),
+            h('input', { id: 't', value: title, maxLength: 200, required: true, onChange: (e) => setTitle(e.target.value) }),
+            h('label', { htmlFor: 'c' }, 'Content'),
+            h('textarea', { id: 'c', value: content, maxLength: 5000, required: true, onChange: (e) => setContent(e.target.value) }),
+            h('div', { className: 'row' },
+              h('button', { className: 'primary', disabled: busy }, 'Add article'),
+              h('button', { type: 'button', className: 'ghost', disabled: busy, onClick: automate }, 'Run SEO automation')),
+            API === '/api' && h('div', { className: 'row' },
+              h('button', { type: 'button', className: 'ghost', disabled: busy, onClick: reset }, 'Reset demo')),
+            msg && h('div', { className: 'msg' + (msg.err ? ' err' : '') }, msg.text))),
+        h('section', null,
+          h('div', { className: 'stats' },
+            h('span', null, originals.length + ' original'),
+            h('span', null, (articles.length - originals.length) + ' optimised')),
+          originals.length === 0 && h('div', { className: 'empty' }, 'No articles yet. Add one on the left.'),
+          originals.map((a) => {
+            const u = updatedFor(a.id);
+            return h('div', { className: 'pair', key: a.id },
+              h(Card, { a }),
+              u ? h(Card, { a: u }) : h('div', { className: 'empty' }, 'Not optimised yet. Click “Run SEO automation”.'));
+          })));
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(h(App));
   </script>
 </body>
 </html>

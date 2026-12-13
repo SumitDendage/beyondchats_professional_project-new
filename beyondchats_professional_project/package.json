@@ -1,0 +1,13 @@
+{
+  "name": "beyondchats-content-automation",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Serverless API (Netlify Functions) for the hosted demo",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^8.1.0"
+  },
+  "engines": { "node": ">=18" }
+}

@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: beyondchats_professional_project
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Unit tests
+        run: npm ci && npm test
+      - name: API smoke test
+        working-directory: beyondchats_professional_project/backend
+        run: |
+          npm ci
+          PORT=4000 DB_PATH=/tmp/ci.db node server.js &
+          sleep 2
+          curl -sf -X POST localhost:4000/api/articles -H 'Content-Type: application/json' \
+               -d '{"title":"CI article","content":"Chatbots answer routine questions instantly."}'
+          curl -sf -X POST localhost:4000/api/automate | grep '"created":1'
+          curl -sf localhost:4000/api/articles | grep -q '"version":"updated"'
